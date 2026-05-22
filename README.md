@@ -1,18 +1,22 @@
-# 🤖 ROBOT — Advanced Self-Correcting AI Coding Agent
+# 🤖 ROBOT — Secure Self-Correcting AI Coding Agent
 
-**ROBOT** is an autonomous, self-correcting Python code generation engine powered by local Large Language Models (via Ollama). It features a strict execution workflow that validates output against natural language leakage, securely verifies executable logic in an isolated subprocess sandbox, and automatically iterates on runtime errors to achieve flawless code correctness.
+**ROBOT** is an autonomous, self-correcting Python code generation engine powered by local Large Language Models (via Ollama). It features a strict execution workflow that validates output against natural language leakage, securely verifies executable logic using an **AST-based Security Policy Visitor**, blocks attribute traversal bypasses, and automatically iterates on runtime errors to achieve flawless code correctness.
+
+> [!WARNING]
+> **WARNING: This project executes AI-generated code. Do not run untrusted prompts on your main machine.**
+> For maximum isolation, enable the secure Docker sandbox configuration option to restrict filesystem access, network connectivity, and resource usage.
 
 ---
 
 ## ✨ Key Features
 
+- **🛡️ Comprehensive AST Restrictions**: Uses standard Abstract Syntax Tree parsing (`ast.NodeVisitor`) to statically intercept and block dangerous modules (`os`, `sys`, `subprocess`, `socket`, `urllib`, etc.), forbidden function calls (`eval`, `exec`, `__import__`, `getattr`), and double-underscore attribute traversals before execution.
+- **🐳 Configurable Docker Sandboxing**: Features optional isolated containerized execution via Docker (`USE_DOCKER = True`) enforcing ephemeral lifecycles (`--rm`), complete network isolation (`--network none`), memory caps (`--memory 128m`), strict CPU shares (`--cpus 0.5`), read-only root filesystems (`--read-only`), and process limits (`--pids-limit 16`).
 - **🧠 Internal Reasoning Engine**: Employs a dual-phase prompt workflow where the agent internally evaluates architecture, library constraints, and edge cases before outputting code.
-- **🛡️ Multi-Layered Sandbox Security**: Automatically verifies logic in an isolated background process (`subprocess.run`), implementing strict static analysis to intercept and reject dangerous primitives (`os.remove`, `subprocess`, `eval`, `exec`) before execution.
-- **📦 Verified Package Integration**: Features dependency auto-discovery with a strict cryptographic-style execution whitelist (`SAFE_PACKAGES`) to reliably prevent unauthorized arbitrary code execution.
-- **🔁 Autonomous Self-Correction**: If the code encounters a `SyntaxError`, `ValueError`, or any runtime failure, the real stderr output and failing code are fed back to the LLM for automated multi-turn self-correction.
-- **🚫 Forbidden Conversational Filters**: Rejects common model filler words (*"Here"*, *"Sure"*, *"Explanation"*, etc.) to guarantee zero natural language fluff.
-- **⚡ Interactive Loop Protection**: Patched `builtins.input` via custom `SafeInput` logic to automatically resolve menu-driven infinite loops and prevent timeouts during background verification.
-- **🎨 Premium Visual Output**: Leverages the `rich` library to render sleek glowing ASCII art banners, Monokai syntax highlighting, status spinners, and clearly defined status panels.
+- **🔁 Autonomous Multi-Turn Self-Correction**: If the code encounters a syntax error or runtime exception, the actual stderr trace and failing code are fed back to the LLM to autonomously stabilize the script.
+- **🚫 Fluff & Leakage Protection**: Filters out standard conversational filler words (*"Here"*, *"Sure"*, *"Explanation"*) to guarantee pure, unadulterated code output.
+- **⚡ Non-Blocking Execution Emulator**: Standard input calls are seamlessly monkey-patched via a custom `SafeInput` handler to automatically resolve menu-driven loops and prevent hanging execution verification.
+- **🎨 Ultra-Premium UI Renderings**: Uses the `rich` library to render sleek glowing ASCII banners, Monokai code highlighting blocks, dynamic execution status spinners, and clearly demarcated status panels.
 
 ---
 
@@ -20,30 +24,42 @@
 
 ### Prerequisites
 
-Ensure you have the following installed on your machine:
+Ensure you have the following installed on your local machine:
 
 1. **Python 3.10+**
 2. **Ollama** running locally with the target model (default: `gemma4:latest`).
-3. **Rich Library** for styled UI output.
+3. **Rich Library** for styled terminal output.
+4. **Docker** *(Optional)*: Required only if running in secure containerized sandbox mode (`USE_DOCKER = True`).
 
 ```powershell
-# Install the required styling library
+# Install the required styling dependency
 pip install rich
 ```
 
 ### Running the Agent
 
-Start the strict interactive session from your terminal:
+Launch the secure interactive coding interface from your terminal:
 
 ```powershell
 python agent.py
 ```
 
-Upon launching, you will be greeted by the interactive console header. Enter your programming task at the input prompt.
+Enter your precise programming request at the glowing input prompt.
 
 ---
 
-## 🛠️ Architecture & Workflow
+## ⚙️ Configuration & Security Customization
+
+Open `agent.py` to toggle internal security parameters:
+
+- **`USE_DOCKER`**: Set to `True` to redirect script execution into an isolated ephemeral container environment natively enforcing security limits.
+- **`MAX_OUTPUT_LEN`**: Restricts captured stdout/stderr sizes (default: `10000` chars) to protect against buffer overflow or memory exhaustion attacks.
+- **`EXECUTION_TIMEOUT`**: Sets the execution timeout upper bound (default: `30` seconds).
+- **`model`**: Adjust the target model directly within `agent_loop()` signatures (e.g., `llama3:latest`, `gemma:7b`).
+
+---
+
+## 🛠️ Architecture & Execution Flow
 
 ```
 ┌─────────────────┐      ┌──────────────────┐      ┌─────────────────┐
@@ -52,7 +68,7 @@ Upon launching, you will be greeted by the interactive console header. Enter you
                                                             │
                                                             ▼
 ┌─────────────────┐      ┌──────────────────┐      ┌─────────────────┐
-│ Final Solution  │◄─────┤ Subprocess Check │◄─────┤ SafeInput Patch │
+│ Final Solution  │◄─────┤ Secure Sandbox   │◄─────┤ AST Policy Scan │
 └─────────────────┘      └────────┬─────────┘      └─────────────────┘
    (If Success)                   │
                                   ▼ (If Runtime Error)
@@ -61,49 +77,14 @@ Upon launching, you will be greeted by the interactive console header. Enter you
                          └──────────────────┘
 ```
 
-1. **Input Submission**: User supplies a strict coding challenge.
-2. **Generation Phase**: Model adheres strictly to pure code generation without backticks, comments, or conversation.
-3. **Validation Phase**: Validates output strings against forbidden filler words and extracts clean code blocks using regularized string slicing.
-4. **Execution Phase**: The script is wrapped with module-level layout safeguards and a non-blocking dummy `SafeInput()` standard input emulator.
-5. **Self-Correction Phase**: Errors trigger up to 3 iterative self-correction cycles automatically.
-
----
-
-## 💻 Example Usage
-
-### 1. General Processing Script
-
-**Prompt**:
-> `Write a Python function to compute the Fibonacci sequence up to N terms.`
-
-**Agent Output**:
-Generates pure un-fenced executable code, tests it directly, and displays the final working output seamlessly.
-
-### 2. Irrelevant Non-Programming Request
-
-**Prompt**:
-> `Who won the World Cup in 2022?`
-
-**Agent Output**:
-
-```text
-⚠️  Invalid Request
-ERROR: INVALID REQUEST
-```
-
----
-
-## ⚙️ Configuration & Customization
-
-Open `agent.py` to customize internal parameters:
-
-- **`model`**: Adjust the target local model identifier inside the signature of `agent_loop()` (e.g., `llama3:latest`, `gemma:7b`).
-- **`max_attempts`**: Define the upper boundary of self-correction iteration cycles (default: `3`).
-- **`timeout`**: Control long-running algorithm thresholds inside `execute_code()` (default: `30` seconds).
-- **`FORBIDDEN_WORDS`**: Expand the list of filter exclusions to enforce organizational coding guidelines.
+1. **Input Submission**: User supplies a structured coding challenge.
+2. **Generation Phase**: Model generates pure Python implementations adhering to strict output schema.
+3. **AST Inspection Phase**: The AST policy visitor checks nodes for dangerous imports, system hooks, or reflective attribute traversal paths.
+4. **Execution Phase**: The verified payload runs within a protected `SafeInput()` standard input layout, optionally contained entirely inside an isolated Docker instance.
+5. **Self-Correction Phase**: Execution failures trigger up to 3 automated self-correction reflection turns.
 
 ---
 
 ## 📜 License
 
-Distributed under the MIT License. Feel free to modify and adapt the sandbox logic for custom deployment integrations.
+Distributed under the MIT License. Feel free to adapt the AST restriction rules or Docker isolation templates for custom deployment patterns.
